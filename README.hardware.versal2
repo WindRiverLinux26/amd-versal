@@ -1,0 +1,144 @@
+		AMD Versal AI Edge Gen 2 Board Support Package (MACHINE amd-versal2)
+
+
+Table of Contents
+=================
+
+1. Supported Boards
+2. Change History
+3. BSP Features
+4. BSP Notes
+
+
+1. Supported Boards
+===================
+
+This BSP supports the following boards:
+
+  + AMD Versal AI Edge Gen 2 VEK385 revA and revB, MACHINE = amd-versal2
+    (the board revision is selected with VEK385_BOARD_REV, see README.versal2)
+
+
+2. Change History
+=================
+
+  - 2026/12 (LINUXPG-2930): Wind River Linux LTS26 RCPL2: Add BSP support for Versal AI Edge Gen 2
+			   VEK385 based on AMD 2026.2
+
+
+3. BSP Features
+===============
+
+3.1 Supported Features
+----------------------
+
+The following features of the VEK385 board are supported by the BSP
+(AMD 2026.2 system device tree and linux-yocto 6.18, v6.18/standard/xlnx-soc).
+
+  o CPU
+	+ AMD Versal AI Edge Gen 2 2VE3858: 8 x ARM Cortex-A78AE
+
+  o Memory
+	+ LPDDR5
+
+  o Bus
+	+ I2C: Cadence I2C Controllers
+		+ NXP PCA9541 I2C-bus master selector, PCA9548 I2C switch
+	+ USB 3.2: DWC3 Dual Role Device Controller
+	+ USB 2.0: Microchip USB2244 USB-to-SD/MMC controller
+	+ PCIe: On-Chip PCIe Controller
+
+  o Network
+	+ CANFD: On-Chip CANFD Controller x 4
+		+ PHY: TI TCAN1043
+	+ Ethernet: GEM MAC
+		+ PHY: TI DP83867 Ethernet PHY
+	+ Ethernet: 10G Ethernet MAC
+
+  o Storage
+	+ UFS: UFS Host Controller, Micron 64GB UFS device
+	+ OSPI: Octal SPI Controller, Micron MT35XU02G OSPI flash
+	+ SD: micro-SD card through the USB2244 card reader
+	+ EEPROM: Atmel 24C128
+
+  o Display
+	+ MMI Display Controller, DP/eDP TX
+
+  o Power Mgmt
+	+ CPU Hotplug
+	+ CPU Frequency
+	+ CPU Idle
+
+  o Graphic
+	+ GPU: ARM Mali-G78AE
+
+  o Misc Devices
+	+ GPIO: PMC and LPD GPIO Controllers
+	+ RTC: On-Chip Real Time Clock
+	+ UART: PL011 UART Controllers
+	+ Counter: Cadence Triple Timer Counter (TTC)
+	+ DMA Engine: LPD, PMC and ASU DMA Controllers
+	+ RNG: Versal TRNG
+	+ SYSMON: System Monitor and Thermal
+	+ FPGA: FPGA Manager
+	+ Debug: ARM Coresight
+
+3.2 Validated Features
+----------------------
+
+The following features are validated on VEK385 revB boards with the
+standard and the preempt-rt kernel:
+
+  o Boot
+	+ UFS boot mode: BOOT.BIN from the WIC image on the UFS device (PLM,
+	  TF-A, U-Boot), Linux from the UFS device with boot.scr
+
+  o CPU
+	+ 8 CPUs online
+	+ CPU Hotplug: cpu1 to cpu7 offline and online
+
+  o Memory
+	+ LPDDR5: 20 GB (MemTotal)
+
+  o Storage
+	+ UFS: root file system read and write
+
+  o Network
+	+ Ethernet: 10G Ethernet MAC, link at 10000 Mb/s
+
+  o Misc Devices
+	+ UART: PL011 console ttyAMA1 at 115200 baud
+
+
+4. BSP Notes
+============
+
+4.1 Validated Board Info
+------------------------
+
+This BSP is only validated in following environment. If you use this BSP
+in a different environment it may possibly have some issues.
+
+VEK385:
+	Processor:              Versal AI Edge Gen 2 2VE3858
+	Board Revision:	        revB
+	Boot Mode:              UFS
+	PLM:                    Release 2026.2
+	TF-A:                   v2.14.0
+	BootLoader:             U-Boot
+	BootLoader Version:     U-Boot 2026.01
+
+4.2 Known Issues
+----------------
+
+  - OSPI: the kernel hangs when it probes the OSPI controller
+    (spi@f1010000). Disable the OSPI node in U-Boot before booting Linux,
+    see README.versal2, "8.1 OSPI".
+  - The PLM prints "XPlmi_IpiDispatchHandler: Error: IPI command failed for
+    Command ID: 0x1000222" during the boot.
+  - versal-thermal prints "iio_read_channel_processed failed" and the
+    thermal zones read 0.
+  - The 10G Ethernet MAC prints "USX PCS block lock not achieved" once
+    before the link comes up.
+  - dwc3-xilinx prints "failed to enter D0 state" and "failed to enter D3
+    state".

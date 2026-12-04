@@ -1,0 +1,438 @@
+        AMD Versal AI Edge Gen 2 VEK385 Board (MACHINE amd-versal2)
+
+
+1. About this document
+======================
+
+This document provides common and non-hardware-specific information for
+the amd-versal2 machine. Please refer to the README.hardware.versal2 for
+hardware specific information.
+
+Dependencies
+------------
+This layer depends on the following layers supplied with Wind River Linux:
+	oe-core
+	wrlinux
+	meta-xilinx/meta-xilinx-core
+	meta-xilinx/meta-xilinx-standalone
+	meta-xilinx/meta-xilinx-standalone-sdt
+	meta-xilinx/meta-microblaze
+	meta-arm/meta-arm
+	meta-amd-adaptive-socs/meta-amd-adaptive-socs-bsp
+
+Maintenance
+-----------
+This layer is maintained by Wind River Systems, Inc.
+Contact <support@windriver.com> or your support representative for more
+information on submitting changes.
+
+Building the versal2 machine
+----------------------------
+This layer and wrlinux layer should be added to bblayers.conf.
+The machine is amd-versal2 (VEK385). Select the board revision in
+conf/local.conf:
+
+	MACHINE = "amd-versal2"
+	VEK385_BOARD_REV = "vek385"       # or "vek385-revb"
+
+Any other value of VEK385_BOARD_REV stops the parse with an error.
+
+The amd-versal2 machine requires the AMD machine configuration
+versal-2ve-2vm-<board_rev>-sdt-seg.conf, for example
+versal-2ve-2vm-vek385-revb-sdt-seg.conf. It is part of the layer
+meta-amd-adaptive-socs-bsp, which setup.sh checks out with the other layers
+under <PROJECT_DIR>/layers/meta-amd-adaptive-socs. Nothing is downloaded for
+the machine configuration.
+
+The kernel and the root file system packages are taken from the dl layers.
+Only the BOOT.BIN recipes of the section "7.1.3 Meta-amd-adaptive-socs-bsp"
+need network access (BB_NO_NETWORK = '0') when their sources are not in
+DL_DIR yet: the SDT artifacts tarball from edf.amd.com (SDT_URI in the AMD
+machine configuration) and the AMD git sources (u-boot-xlnx, TF-A,
+embeddedsw, bootgen, lopper, scmi-server, newlib) and python3-anytree and
+python3-humanfriendly.
+
+u-boot-tools provider
+---------------------
+meta-imx-bsp hard-sets the u-boot tool providers globally. The amd-versal2
+machine conf sets PREFERRED_PROVIDER_u-boot-tools-native and
+PREFERRED_PROVIDER_u-boot-mkimage-native to u-boot-tools-xlnx-native so
+that a workspace containing meta-imx still builds.
+
+License
+-------
+Copyright (C) 2026 Wind River Systems, Inc.
+
+Source code included in the tree for individual recipes is under the LICENSE
+stated in the associated recipe (.bb file) unless otherwise stated.
+
+The metadata is under the following license unless otherwise stated.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+2. BSP Kernel and Distros
+=========================
+
+The following table summarizes the valid Wind River Linux distros for this BSP.
+'Y' in each content cell stands for supported; 'N' stands for not supported:
+
+  +--------------+-------------+------------------+-------------------+--------------+
+  | valid/distro |   wrlinux   | wrlinux-graphics | wrlinux-installer | wrlinux-tiny |
+  +--------------+-------------+------------------+-------------------+--------------+
+  |    valid     |      Y      |        N         |         N         |       N      |
+  +--------------+-------------+------------------+-------------------+--------------+
+
+For the supported kernel type for this BSP, check the TARGET_SUPPORTED_KTYPES
+by running 'bitbake -e | grep "^TARGET_SUPPORTED_KTYPES"'.
+
+Note: The preempt-rt kernel type can be used with this BSP/Machine.
+
+
+3. Board Specific Patches
+=========================
+
+To get a list of patches applied to the kernel specific to this BSP along with
+patch descriptions, use git-whatchanged on the default kernel. For example:
+
+	(build-host)$ cd <PROJECT_DIR>/build/tmp/work-shared/<bsp_name>/kernel-source
+	(build-host)$ git whatchanged <kernel_version>/standard/base..<kernel_version>/standard/<bsp_name>
+
+
+4. Boot Instructions
+====================
+
+4.1 Device Trees
+----------------
+A device tree is a hierarchical data structure of named nodes and properties
+used to describe non-discoverable hardware in embedded systems, allowing
+the Linux kernel to support various configurations without hardcoding. It
+is written in text-based Device Tree Source (.dts) files, compiled into
+Device Tree Blob (.dtb) format, and passed to the operating system by the
+bootloader at runtime.
+
+The VEK385 board is required to use a dtb file to boot Linux kernel.
+In this BSP, the dtb comes from the system device tree.
+
+4.1.1 System Device Tree
+------------------------
+A system device tree comprehensively represents the entire system's
+hardware configuration. It encompasses not only the components relevant
+to the Linux operating system but also other elements that might be part
+of a multi-domain software system. The system device tree provides a
+holistic view of the hardware setup, facilitating communication and
+coordination across different software domains.
+
+The system device tree of the VEK385 board comes from the SDT artifacts
+tarball of the layer meta-amd-adaptive-socs-bsp (SDT_URI in the machine
+configuration). It contains the following files:
+
+	- Files that are static for a given device family:
+		- soc.dtsi: A SOC specific file containing information about the CPU.
+		- board.dtsi: A board file copied from AMD's prebuilt board repository.
+		- clk.dtsi: Clock information for the device.
+	- Files dynamically generated based on Vivado Design Suite output:
+		- pl.dtsi: Contains Programmable Logic(soft IPs) information.
+		- system-top.dts: System information about memory, CPU clusters, aliases etc.
+		- pcw.dtsi: Information about the configuration of the processing system from
+		  the Vivado Design Suite peripheral configuration wizard.
+
+These files are compiled into one dtb file, which is deployed as
+amd-versal2-system.dtb (symlink system.dtb) and installed to the WIC image
+with the kernel Image. It is also built into BOOT.BIN, and U-Boot passes
+it to Linux.
+
+4.2 Boot Mode
+-------------
+The VEK385 board supports three boot modes: UFS, OSPI and JTAG. The boot
+mode is selected with the mode switch SW1. Note that the SW1 poles are
+reversed: ON = LOW = 0 and OFF = HIGH = 1 (VEK385 Board User Guide UG1712,
+Table 6).
+
+4.2.1 UFS Boot Mode
+-------------------
+First refer to the section "5. WIC Notes" to write the WIC image, which
+contains BOOT.BIN, to the UFS device. Then set the mode switch SW1 to UFS
+boot mode (MODE[0:3] = 1101):
+
+   SW1[1]  SW1[2]  SW1[3]  SW1[4]
+   OFF     OFF     ON      OFF
+
+Power cycle the board. The PLM loads BOOT.BIN from the UFS device and
+prints "BOOTMODE: 0xB".
+
+4.2.2 OSPI Boot Mode
+--------------------
+BOOT.BIN can be programmed to the OSPI flash and the board set to OSPI boot
+mode (MODE[0:3] = 0001):
+
+   SW1[1]  SW1[2]  SW1[3]  SW1[4]
+   ON      ON      ON      OFF
+
+Note: See the section "8. Known Issues" for the OSPI flash.
+
+4.2.3 JTAG Boot Mode
+--------------------
+The JTAG boot mainly communicates with XSDB and it is out of the scope of
+this README. Please refer to the following link or other documents:
+	https://xilinx-wiki.atlassian.net/wiki/spaces/A/pages/2037088327/Versal+Platform+Loader+and+Manager#In-JTAG-Boot-Mode
+
+4.3 Boot Linux From U-Boot
+--------------------------
+This section provides examples of how to set up U-Boot to boot Linux via
+network or the UFS device.
+
+4.3.1 Network
+-------------
+First, you need a host machine with the network servers TFTP and NFS
+correctly installed and configured.
+
+Then find the compressed archive rootfs file at:
+	<PROJECT_DIR>/build/tmp/deploy/images/amd-versal2/wrlinux-image-<rootfs_type>-amd-versal2.rootfs.tar.bz2
+
+Extract this file to <nfsroot_path>:
+   (build-host)$ sudo tar jxf wrlinux-image-<rootfs_type>-amd-versal2.rootfs.tar.bz2 -C <nfsroot_path>
+
+Copy the kernel and dtb file to <tftpserver_path>:
+   (build-host)$ cp Image <tftpserver_path>
+   (build-host)$ cp system.dtb <tftpserver_path>
+
+Set the U-Boot environment variables and boot:
+   (u-boot)> setenv serverip <tftpserver_ip>; setenv ipaddr <board_ip>
+   (u-boot)> setenv bootargs console=ttyAMA1,115200 earlycon=pl011,mmio32,0xf1930000 root=/dev/nfs rw nfsroot=$serverip:<nfsroot_path> ip=dhcp
+   (u-boot)> tftpboot 0x48000000 Image; tftpboot 0x60000000 system.dtb; booti 0x48000000 - 0x60000000
+
+4.3.2 UFS
+---------
+The WIC image contains the U-Boot boot script boot.scr. It contains U-Boot
+commands to boot Linux from the UFS device automatically. There is no need
+to reconfigure U-Boot.
+
+
+5. WIC Notes
+============
+
+Users can use the OpenEmbedded Image Creator to create the properly partitioned
+image on the UFS device. It generates partitioned images from existing OpenEmbedded
+build artifacts. Please refer to the following URL for more detailed partition
+information about WIC:
+
+https://docs.yoctoproject.org/singleindex.html#creating-partitioned-images-using-wic
+
+This BSP supports disk images for the UFS device. The image layout is the
+AMD default xilinx-default-sd.wks from meta-xilinx-core: a 512 MiB vfat /boot
+partition and an ext4 root partition. The wic.ufs image type (4096-byte
+sectors) comes from image_types_ufs.bbclass in meta-xilinx-core.
+After building the project, users will get a WIC image under the directory
+tmp/deploy/images/<bsp name>/, such as:
+
+	<PROJECT_DIR>/build/tmp/deploy/images/amd-versal2/wrlinux-image-<rootfs_type>-amd-versal2.rootfs.wic.ufs
+
+The WIC image contains the bootloader BOOT.BIN (/boot/BOOT.bin on the vfat
+/boot partition), so it boots in UFS boot mode without a separate BOOT.BIN.
+
+To write the WIC image to the UFS device, compress it on the build host,
+load the compressed file into the board DDR (for example with tftpboot),
+then run in U-Boot:
+
+	(build-host)$ gzip -k wrlinux-image-<rootfs_type>-amd-versal2.rootfs.wic.ufs
+	(u-boot)> tftpboot 0x30000000 wrlinux-image-<rootfs_type>-amd-versal2.rootfs.wic.ufs.gz
+	(u-boot)> scsi dev 0
+	(u-boot)> gzwrite scsi 0 0x30000000 ${filesize}
+
+
+6. Common Features
+==================
+
+6.1 Kexec/Kdump
+-------------------
+To enable kexec and kdump features in WRLinux, run the following commands:
+	(build-host)$ cd <PROJECT_DIR>; . ./environment-setup-x86_64-wrlinuxsdk-linux; . ./oe-init-build-env
+	(build-host)$ cat << _EOF >> conf/local.conf
+WRTEMPLATE = "feature/kexec,feature/kdump"
+_EOF
+
+6.1.1 Kexec
+-----------
+The kexec is a mechanism of the Linux kernel that allows booting of a new
+kernel from the currently running one.
+
+After booting up the first kernel successfully, execute the following
+commands to invoke the kexec system call to boot the second kernel:
+	root@amd-versal2:~# kexec -l  /boot/Image --append="`cat /proc/cmdline`"
+	root@amd-versal2:~# kexec -e
+
+6.1.2 Kdump
+-----------
+The kdump is a feature of the Linux kernel that creates crash dumps in
+the event of a kernel crash.
+
+The kdump feature requires a memory region for the capture kernel, so we
+need to add the string "crashkernel=512M" to kernel bootargs in U-Boot by
+using the following command:
+   (u-boot)> setenv bootargs $bootargs crashkernel=512M
+
+After booting up the first kernel successfully, executing the following
+commands to load the second kernel into the reserved memory region and
+to trigger a kernel crash:
+	root@amd-versal2:~# kexec -p /boot/Image --append="$your-bootcmd"
+	root@amd-versal2:~# echo c > /proc/sysrq-trigger
+
+7. Xilinx Specific Features
+===========================
+
+7.1 BOOT.BIN
+------------
+This section describes how to generate BOOT.BIN and a WIC image containing
+BOOT.BIN.
+
+7.1.1 Introduction
+------------------
+The AMD SoCs typically have multiple hardware and software binaries used
+to boot them to function as designed and expected. These binaries may
+include FPGA bitstreams, firmware images, bootloaders, operating systems,
+and user-chosen applications. BOOT.BIN is a boot image that stitches these
+binary files together.
+
+The following figure shows the components that are included in BOOT.BIN
+for Versal AI Edge Gen 2 adaptive SoCs.
+
+	BOOT.BIN
+	├── Boot Header
+	├── PLM (Platform Loader Manager)
+	├── Programming Device Image (PDI)
+	├── Configuration Data Objects (CDO)
+	├── AI Engine Partition (Optional)
+	├── ATF (ARM Trusted Firmware)
+	└── Application Processors
+	    └── U-Boot (Secondary bootloader)
+
+			Figure 1 BOOT.BIN structure
+
+There are two flows to generate BOOT.BIN and a bootable WIC image, each
+flow is suitable for a specific development task:
+
+	- Prebuilt firmware: In this flow, all components of BOOT.BIN are
+	  prebuilt. It is for the users who focus on the Linux kernel and
+	  userspace development. Refer to the section "7.1.2 Prebuilt Firmware"
+	  for the detailed description.
+
+	- Meta-amd-adaptive-socs-bsp: In this flow, the base PDI and the system
+	  device tree come from the SDT artifacts of the layer
+	  meta-amd-adaptive-socs-bsp. The other components (PLM, TF-A, U-Boot)
+	  are built in WRLinux. This is the default flow of the BSP. Refer to the
+	  section "7.1.3 Meta-amd-adaptive-socs-bsp" for the detailed description.
+
+7.1.2 Prebuilt Firmware
+-----------------------
+The git repository soc-prebuilt-firmware contains the boot asset files
+required to rebuild BOOT.BIN for each target board along with a top level
+Makefile and simple build targets.
+
+The prebuilt firmware flow is shown below:
+
+     +--------------------------+   +--------+
+     |soc-prebuilt-firmware repo|-->|BOOT.BIN|---+
+     +--------------------------+   +--------+   |    +---------+
+                   +-------------------------+   |--->|WIC image|
+       +-------+   |Image                    |   |    +---------+
+       |WRLinux|-->|system.dtb               |   |
+       +-------+   |rootfs.tar.bz2           |---+
+                   +-------------------------+
+
+			Figure 2 Prebuilt Firmware Flow
+
+Use the following commands to build BOOT.BIN for the VEK385 board (the
+folder vek385-versal_2ve_2vm is revB, vek385-revA-versal_2ve_2vm is revA):
+
+	(build-host)$ git clone https://github.com/Xilinx/soc-prebuilt-firmware.git
+	(build-host)$ cd soc-prebuilt-firmware
+	(build-host)$ git checkout xlnx_rel_v2026.2
+	(build-host)$ make bootgen_version=xlnx_rel_v2026.2 board=vek385-versal_2ve_2vm arch=versal
+	(build-host)$ ls vek385-versal_2ve_2vm/BOOT.BIN
+
+7.1.3 Meta-amd-adaptive-socs-bsp
+--------------------------------
+The meta-amd-adaptive-socs-bsp layer contains the AMD Adaptive SoCs' bsp
+features. It provides machine configurations files, multiconfig files,
+system device tree files, pl firmwares, kernel configuration fragments etc.
+
+WRLinux uses the metadata of meta-amd-adaptive-socs-bsp and the recipes
+of meta-xilinx to build all the required components, to generate the BIF
+file and to call bootgen to create the boot image BOOT.BIN.
+
+The following is the meta-amd-adaptive-socs-bsp flow diagram:
+
+    +--------------------------+   +------------------------+       +----------+
+    |meta-amd-adaptive-socs-bsp|-->|Yocto machine conf files|---+   |BOOT.BIN  |
+    +--------------------------+   +------------------------+   |   |system.dtb|
+                     +--------------------------------------+   |-->|boot.scr  |--+
+                     |meta-xilinx/meta-xilinx-standalone    |   |   +----------+  |   +---------+
+                     |meta-xilinx/meta-xilinx-standalone-sdt|---+                 |-->|WIC image|
+                     |meta-xilinx/meta-xilinx-core          |                     |   +---------+
+                     |meta-xilinx/meta-microblaze           |                     |
+                     +--------------------------------------+   +--------------+  |
+                                                    +-------+   |Image         |  |
+                                                    |WRLinux|-->|rootfs.tar.bz2|--+
+                                                    +-------+   +--------------+
+
+						Figure 3 Meta-amd-adaptive-socs-bsp Flow
+
+Use the following commands to build BOOT.BIN for the VEK385 board:
+
+	(build-host)$ cd <PROJECT_DIR>; . ./environment-setup-x86_64-wrlinuxsdk-linux; . ./oe-init-build-env
+	(build-host)$ cat << _EOF >> conf/local.conf
+BB_NO_NETWORK = '0'
+VEK385_BOARD_REV = "vek385-revb"
+CUSTOMER_RECIPES:xilinx += 'bootgen xilinx-bootbin extract-cdo base-pdi device-tree plmfw trusted-firmware-a u-boot-xlnx u-boot-xlnx-scr u-boot-tools-xlnx lopper python3-anytree'
+CUSTOMER_RECIPES:meta-python += 'python3-humanfriendly'
+CUSTOMER_RECIPES:xilinx-standalone += 'plm-firmware embeddedsw-source'
+CUSTOMER_RECIPES:xilinx-standalone-sdt += 'sdt-artifacts libxil common xilstandalone xiltimer xilcert xilffs xilloader xilmailbox xilnvm xilocp xilpdi xilplmi xilpm-ng xilpuf xilsecure xilsem xiltpm cframe cfupmc csudma emacps gpiops iicps iomodule ipipsu ospipsv sysmonpsv trngpsx ttcps uartpsv ufspsxc usbpsu zdma'
+_EOF
+	(build-host)$ bitbake xilinx-bootbin
+
+The BOOT.BIN is located in the following directory:
+
+	<PROJECT_DIR>/build/tmp/deploy/images/amd-versal2/boot.bin
+
+The build fails if BOOT.BIN is larger than the OSPI flash (SPI_IMAGE_SIZE,
+256 MiB).
+
+To get a WIC image with BOOT.BIN installed, build wrlinux-image-std instead
+of xilinx-bootbin:
+
+	(build-host)$ bitbake wrlinux-image-std
+
+Then, you can refer to the section "5. WIC Notes" to write this WIC image
+to the UFS device.
+
+8. Known Issues
+===============
+
+8.1 OSPI
+--------
+The linux-yocto 6.18.59 kernel hangs when it probes the OSPI controller
+(spi@f1010000). As a workaround, disable the OSPI node in U-Boot before
+booting Linux:
+
+   (u-boot)> cp.b ${fdtcontroladdr} 0x60000000 0x20000; fdt addr 0x60000000; fdt resize 8192
+   (u-boot)> fdt set /axi/spi@f1010000 status disabled
+   (u-boot)> setenv fdtcontroladdr 0x60000000; run bootcmd
+
+With the OSPI node disabled, the OSPI flash is not accessible from Linux.
